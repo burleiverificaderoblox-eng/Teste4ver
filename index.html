@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informações do Documento &amp; QR Code</title>
+  <style>
+    :root {
+      --bg-a: #181a28;
+      --bg-b: #282442;
+      --bg-c: #132238;
+      --glass-border: rgba(255, 255, 255, 0.24);
+      --glass-shine: rgba(255, 255, 255, 0.18);
+      --text: #f6f7fb;
+      --muted: rgba(246, 247, 251, 0.72);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 20px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(124, 92, 255, 0.32), transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(56, 189, 248, 0.24), transparent 45%),
+        linear-gradient(135deg, var(--bg-a), var(--bg-b), var(--bg-c));
+    }
+
+    .wrap { width: 100%; max-width: 470px; }
+
+    .loading-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 36px 24px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 var(--glass-shine), 0 12px 32px rgba(0, 0, 0, 0.28);
+      text-align: center;
+    }
+    .loading-screen.active { display: flex; }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #ffffff;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .glass-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      padding: 22px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-shine),
+        0 14px 36px rgba(0, 0, 0, 0.28);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .glass-card:hover {
+      transform: scale(1.03);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        0 18px 42px rgba(0, 0, 0, 0.34);
+    }
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        115deg,
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(255, 255, 255, 0.04) 38%,
+        transparent 70%
+      );
+    }
+
+    .card-content { position: relative; z-index: 1; }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #fff;
+    }
+    .tag.ok {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+    .tag.exp {
+      background: rgba(255, 107, 107, 0.22);
+      border-color: rgba(255, 107, 107, 0.45);
+      color: #fecaca;
+    }
+
+    h1 { margin: 0 0 4px; font-size: 1.3rem; font-weight: 800; }
+    .sub { font-size: 0.84rem; color: var(--muted); }
+
+    .foto-box {
+      margin-top: 14px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.22);
+    }
+    .foto-img {
+      width: 100%;
+      max-height: 230px;
+      object-fit: cover;
+      display: block;
+    }
+    .foto-legenda {
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.12);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .info-list {
+      margin-top: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .info-row {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+    .info-label { color: var(--muted); font-size: 0.8rem; }
+    .info-val { font-weight: 700; text-align: right; word-break: break-word; }
+
+    .actions {
+      position: relative;
+      z-index: 2;
+      margin-top: 18px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button.solid-btn {
+      flex: 1;
+      min-width: 130px;
+      background: #7c5cff;
+      color: #ffffff;
+      border: 1px solid #967aff;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+    button.solid-btn:hover { background: #8b6eff; }
+    button.solid-sec {
+      background: #1b1d2b;
+      color: #ffffff;
+      border: 1px solid #353952;
+    }
+    button.solid-sec:hover { background: #25283b; }
+
+    .code-box {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      color: rgba(255, 255, 255, 0.78);
+      word-break: break-all;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: #151722;
+      color: #fff;
+      border: 1px solid #7c5cff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="loading" class="loading-screen">
+      <div class="spinner"></div>
+      <div style="font-weight:700; font-size:0.98rem;">Lendo QR Code...</div>
+      <div class="sub">Carregando informações e imagem do documento</div>
+    </div>
+
+    <div id="view-card" class="glass-card" style="display:none;">
+      <div class="card-content" id="card-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function imagemValida(src) {
+      const s = String(src || '').trim();
+      return s.startsWith('data:image/') || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('blob:');
+    }
+
+    function extrairCodigoDaUrl() {
+      const hash = (window.location.hash || '').replace(/^#/, '').trim();
+      if (hash.startsWith('MQR2:') || hash.startsWith('MQR1:')) return hash;
+
+      const params = new URLSearchParams(window.location.search);
+      const q = (params.get('d') || params.get('qr') || '').trim();
+      if (q.startsWith('MQR2:') || q.startsWith('MQR1:')) return q;
+      if (q) return 'MQR2:' + q;
+
+      return '';
+    }
+
+    function decodificar(rawCode) {
+      if (rawCode.startsWith('MQR1:')) {
+        return JSON.parse(decodeURIComponent(escape(atob(rawCode.slice(5)))));
+      }
+      const b64Part = rawCode.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64Part.length % 4 === 0 ? '' : '='.repeat(4 - (b64Part.length % 4));
+      return JSON.parse(decodeURIComponent(escape(atob(b64Part + pad))));
+    }
+
+    function buscarRegistroLocalCorrespondente(d) {
+      const targetId = String(d.id || d.i || '').trim().toUpperCase();
+      const targetPlaca = String(d.veicNum || d.vu || d.placa || d.numero || d.u || '').trim().toUpperCase();
+      const targetNome = String(d.nome || d.n || d.proprietario || '').trim().toUpperCase();
+
+      const bate = (item) => {
+        if (!item || typeof item !== 'object') return false;
+        const iId = String(item.id || item.docNum || '').trim().toUpperCase();
+        const iPlaca = String(item.veicNum || item.placa || item.numero || '').trim().toUpperCase();
+        const iNome = String(item.nome || item.proprietario || '').trim().toUpperCase();
+        if (targetId && iId && targetId === iId) return true;
+        if (targetPlaca && iPlaca && targetPlaca === iPlaca) return true;
+        if (!targetId && !targetPlaca && targetNome && iNome && targetNome === iNome) return true;
+        return false;
+      };
+
+      const listas = [];
+      try {
+        const gar = JSON.parse(localStorage.getItem('garagem_veiculos_foto_v1') || '[]');
+        if (Array.isArray(gar)) listas.push(...gar);
+      } catch (_) {}
+
+      try {
+        const docs = JSON.parse(localStorage.getItem('documentos_veiculos_v1') || '[]');
+        if (Array.isArray(docs)) listas.push(...docs);
+      } catch (_) {}
+
+      try {
+        const idx = JSON.parse(localStorage.getItem('cartao_qr_opt_v1') || 'null');
+        if (idx && Array.isArray(idx.items)) listas.push(...idx.items);
+      } catch (_) {}
+
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || ['garagem_veiculos_foto_v1', 'documentos_veiculos_v1', 'cartao_qr_opt_v1'].includes(k)) continue;
+          const p = JSON.parse(localStorage.getItem(k) || 'null');
+          if (Array.isArray(p)) listas.push(...p);
+          else if (p && Array.isArray(p.items)) listas.push(...p.items);
+          else if (p && typeof p === 'object') listas.push(p);
+        }
+      } catch (_) {}
+
+      let encontrado = null;
+      for (const item of listas) {
+        if (bate(item)) {
+          encontrado = Object.assign({}, encontrado || {}, item);
+          const imgItem = item.foto || item.imagem || item.photo || item.img || '';
+          if (imagemValida(imgItem) && !imagemValida(encontrado.foto)) {
+            encontrado.foto = imgItem;
+          }
+        }
+      }
+
+      try {
+        const pagos = JSON.parse(localStorage.getItem('ipva_pagamentos_v1') || '[]');
+        if (Array.isArray(pagos)) {
+          const pagoMatch = pagos.find(p => p && (
+            (targetId && String(p.veiculoId || '').toUpperCase() === targetId) ||
+            (targetPlaca && String(p.placa || '').toUpperCase() === targetPlaca)
+          ));
+          if (pagoMatch) {
+            encontrado = Object.assign({}, encontrado || {}, {
+              ipvaStatus: 'IPVA Pago / Em dia',
+              reciboIpva: pagoMatch.reciboId || ''
+            });
+          }
+        }
+      } catch (_) {}
+
+      return encontrado || {};
+    }
+
+    function renderizarInformacoes(rawCode) {
+      const card = document.getElementById('view-card');
+      const body = document.getElementById('card-body');
+
+      if (!rawCode || (!rawCode.startsWith('MQR2:') && !rawCode.startsWith('MQR1:'))) {
+        body.innerHTML = `
+          <div class="top-row"><span class="tag exp">SEM CÓDIGO</span></div>
+          <h1>Nenhum QR Code encontrado</h1>
+          <div class="sub">Abra este link a partir de um QR Code gerado para ver os dados automaticamente.</div>
+          <div class="actions">
+            <button class="solid-btn" type="button" onclick="window.location.href='index.html'">Ir para o Criador</button>
+          </div>
+        `;
+        card.style.display = 'block';
+        return;
+      }
+
+      try {
+        const d = decodificar(rawCode);
+        const loc = buscarRegistroLocalCorrespondente(d);
+
+        const nome = d.nome || d.n || loc.nome || loc.proprietario || '';
+        const id = d.id || d.i || loc.id || '';
+        const tipo = d.tipo || d.t || loc.tipo || 'cartao';
+        const expMs = d.expAt ? Number(d.expAt) : (d.e ? Number(d.e) * 1000 : (loc.expAt ? Number(loc.expAt) : 0));
+        const expirado = expMs > 0 && Date.now() > expMs;
+
+        const fotoCandidata = d.foto || d.imagem || d.photo || d.img || loc.foto || loc.imagem || loc.photo || loc.img || '';
+        const temFoto = imagemValida(fotoCandidata);
+
+        let badgeTipo = 'Cartão';
+        if (tipo === 'c' || tipo === 'cnh') badgeTipo = 'Carteira de Motorista';
+        if (tipo === 'v' || tipo === 'veiculo') badgeTipo = 'Documento / IPVA';
+        if (tipo === 'a' || tipo === 'abastecimento') badgeTipo = 'Abastecimento';
+
+        let linhas = '';
+        if (nome) linhas += `<div class="info-row"><span class="info-label">Nome / Proprietário</span><span class="info-val">${esc(nome)}</span></div>`;
+        if (id) linhas += `<div class="info-row"><span class="info-label">ID</span><span class="info-val">${esc(id)}</span></div>`;
+        linhas += `<div class="info-row"><span class="info-label">Tipo</span><span class="info-val">${esc(badgeTipo)}</span></div>`;
+        linhas += `<div class="info-row"><span class="info-label">Foto do Veículo</span><span class="info-val">${temFoto ? 'Imagem carregada' : 'Sem imagem'}</span></div>`;
+
+        if (tipo === 'c' || tipo === 'cnh') {
+          const cat = d.cnhCategoria || d.c || loc.cnhCategoria;
+          const reg = d.cnhRegistro || d.r || loc.cnhRegistro;
+          if (cat) linhas += `<div class="info-row"><span class="info-label">Categoria CNH</span><span class="info-val">${esc(cat)}</span></div>`;
+          if (reg) linhas += `<div class="info-row"><span class="info-label">Nº Registro</span><span class="info-val">${esc(reg)}</span></div>`;
+        }
+
+        const vt = d.veicTipo || d.vt || loc.veicTipo || loc.categoria;
+        const vn = d.veicNome || d.vn || loc.veicNome || loc.modelo;
+        const vu = d.veicNum || d.vu || loc.veicNum || loc.placa;
+        const cor = d.cor || loc.cor;
+        const ip = d.ipvaStatus || d.ip || loc.ipvaStatus;
+        const idia = d.ipvaDia || d.id || loc.ipvaDia;
+        const ia = d.ipvaAno || d.ia || loc.ipvaAno || loc.ano || loc.detalheExtra;
+        const sit = d.situacao || loc.situacao;
+
+        if (vt) linhas += `<div class="info-row"><span class="info-label">Categoria Veículo</span><span class="info-val">${esc(vt)}</span></div>`;
+        if (vn) linhas += `<div class="info-row"><span class="info-label">Veículo / Modelo</span><span class="info-val">${esc(vn)}</span></div>`;
+        if (vu) linhas += `<div class="info-row"><span class="info-label">Número / Placa</span><span class="info-val">${esc(vu)}</span></div>`;
+        if (cor) linhas += `<div class="info-row"><span class="info-label">Cor</span><span class="info-val">${esc(cor)}</span></div>`;
+        if (ip) linhas += `<div class="info-row"><span class="info-label">Situação IPVA</span><span class="info-val">${esc(ip)}${ia ? ' (' + esc(ia) + ')' : ''}</span></div>`;
+        if (idia && /^\d{4}-\d{2}-\d{2}$/.test(String(idia))) {
+          const partes = String(idia).split('-');
+          linhas += `<div class="info-row"><span class="info-label">Data / Venc. IPVA</span><span class="info-val">${esc(`${partes[2]}/${partes[1]}/${partes[0]}`)}</span></div>`;
+        }
+        if (sit) linhas += `<div class="info-row"><span class="info-label">Situação Documento</span><span class="info-val">${esc(sit)}</span></div>`;
+
+        if (tipo === 'a' || tipo === 'abastecimento') {
+          const cb = d.combustivel || d.cb || loc.combustivel;
+          const vl = d.valorLitros || d.vl || loc.valorLitros;
+          if (cb) linhas += `<div class="info-row"><span class="info-label">Combustível</span><span class="info-val">${esc(cb)}</span></div>`;
+          if (vl) linhas += `<div class="info-row"><span class="info-label">Litros / Valor</span><span class="info-val">${esc(vl)}</span></div>`;
+        }
+
+        const cargo = d.cargo || d.g || loc.cargo;
+        const numero = d.numero || d.u || loc.numero;
+        const extraInfo = loc.extraInfo || d.extraInfo;
+        if (cargo) linhas += `<div class="info-row"><span class="info-label">Função / Tag</span><span class="info-val">${esc(cargo)}</span></div>`;
+        if (numero && numero !== vu) linhas += `<div class="info-row"><span class="info-label">Código / Nº</span><span class="info-val">${esc(numero)}</span></div>`;
+        if (extraInfo) linhas += `<div class="info-row"><span class="info-label">Detalhes</span><span class="info-val">${esc(extraInfo)}</span></div>`;
+        if (expMs > 0) {
+          linhas += `<div class="info-row"><span class="info-label">Validade</span><span class="info-val">${esc(new Date(expMs).toLocaleString('pt-BR'))}</span></div>`;
+        }
+
+        const blocoFoto = temFoto ? `
+          <div class="foto-box">
+            <img class="foto-img" src="${esc(fotoCandidata)}" alt="Imagem do veículo" />
+            <div class="foto-legenda">Imagem do veículo carregada com sucesso</div>
+          </div>
+        ` : '';
+
+        body.innerHTML = `
+          <div class="top-row">
+            <span class="tag">${esc(badgeTipo)}</span>
+            <span class="tag ${expirado ? 'exp' : 'ok'}">${expirado ? 'EXPIRADO' : 'ATIVO'}</span>
+            ${temFoto ? '<span class="tag ok">COM IMAGEM</span>' : ''}
+          </div>
+          <h1>${esc(nome || vu || id || 'Documento Lido')}</h1>
+          <div class="sub">${temFoto ? 'Mostrando imagem do veículo e informações disponíveis' : 'Dados carregados automaticamente do QR Code'}</div>
+
+          ${blocoFoto}
+
+          <div class="info-list">${linhas}</div>
+
+          <div class="code-box">${esc(rawCode)}</div>
+
+          <div class="actions">
+            <button class="solid-btn" type="button" id="btn-copy-b64">Copiar Base64</button>
+            <button class="solid-btn solid-sec" type="button" onclick="window.location.href='index.html'">Criar Outro</button>
+          </div>
+        `;
+
+        document.getElementById('btn-copy-b64').addEventListener('click', () => {
+          navigator.clipboard?.writeText(rawCode)
+            .then(() => showToast('Código Base64 copiado!'))
+            .catch(() => showToast('Não foi possível copiar'));
+        });
+
+        card.style.display = 'block';
+      } catch (err) {
+        body.innerHTML = `
+          <div class="top-row"><span class="tag exp">ERRO DE LEITURA</span></div>
+          <h1>Código Base64 inválido</h1>
+          <div class="sub">Não foi possível interpretar os dados contidos neste link.</div>
+          <div class="code-box">${esc(rawCode)}</div>
+          <div class="actions">
+            <button class="solid-btn" type="button" onclick="window.location.href='index.html'">Voltar ao Criador</button>
+          </div>
+        `;
+        card.style.display = 'block';
+      }
+    }
+
+    function iniciarLeituraComCarregamento() {
+      const loading = document.getElementById('loading');
+      const card = document.getElementById('view-card');
+      const rawCode = extrairCodigoDaUrl();
+
+      card.style.display = 'none';
+      loading.classList.add('active');
+
+      setTimeout(() => {
+        loading.classList.remove('active');
+        renderizarInformacoes(rawCode);
+      }, 450);
+    }
+
+    window.addEventListener('hashchange', iniciarLeituraComCarregamento);
+    iniciarLeituraComCarregamento();
+  </script>
+</body>
+</html>
